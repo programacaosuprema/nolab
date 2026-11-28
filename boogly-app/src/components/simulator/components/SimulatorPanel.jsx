@@ -27,7 +27,7 @@ export default function SimulatorPanel({ dslCode = '' }) {
 
   const SimulatorComponent = simulators[structure] || ListVisualizer;
 
-  const firstListName = (() => {
+  /*const firstListName = (() => {
     try {
       const names = Object.keys(safeData || {}).filter(
         (n) => n !== 'variables'
@@ -36,7 +36,7 @@ export default function SimulatorPanel({ dslCode = '' }) {
     } catch (e) {
       return null;
     }
-  })();
+  })();*/
 
   const isHorizontalStructure = structure === 'list' || structure === 'queue';
   const isStackStructure = structure === 'stack';
@@ -88,7 +88,7 @@ export default function SimulatorPanel({ dslCode = '' }) {
     if (!sim.isRunning) return;
 
     if (sim.currentStep >= sim.steps.length - 1) {
-      sim.stop(); // ✅ correto
+      sim.stop(); //  correto
       return;
     }
 
@@ -103,18 +103,27 @@ export default function SimulatorPanel({ dslCode = '' }) {
   }, [sim.isRunning, sim.currentStep, sim.steps.length, speed, sim]);
 
   useEffect(() => {
-    if (!historyRef.current) return;
-
     const container = historyRef.current;
+
+    if (!container || sim.steps.length === 0) return;
+
     const activeItem = container.children[sim.currentStep];
 
-    if (activeItem) {
-      activeItem.scrollIntoView({
-        behavior: 'smooth',
-        block: 'center',
-      });
-    }
-  }, [sim.currentStep]);
+    if (!activeItem) return;
+
+    const containerRect = container.getBoundingClientRect();
+    const itemRect = activeItem.getBoundingClientRect();
+
+    container.scrollTo({
+      top:
+        container.scrollTop +
+        itemRect.top -
+        containerRect.top -
+        container.clientHeight / 2 +
+        activeItem.clientHeight / 2,
+      behavior: 'smooth',
+    });
+  }, [sim.currentStep, sim.steps.length]);
 
   const hasInvalidState = sim.steps.length > 0 && !sim.steps[sim.currentStep];
 
@@ -182,7 +191,7 @@ export default function SimulatorPanel({ dslCode = '' }) {
             color: '#fff',
           }}
         >
-          ⏭ Passo a Passo
+          ⏭ Passo
         </button>
 
         <button
@@ -233,7 +242,7 @@ export default function SimulatorPanel({ dslCode = '' }) {
 
       {/* VISUALIZAÇÃO — wrapper que foca/centraliza e limita overflow */}
       <div
-        className="flex-1 min-h-0 rounded-xl p-3 border"
+        className="flex-1 min-h-0 rounded-xl p-1 border"
         style={{
           background: theme.card,
           borderColor: theme.border,
@@ -261,51 +270,19 @@ export default function SimulatorPanel({ dslCode = '' }) {
                 Nome da primeira estrutura
                 (aparece apenas uma vez, centralizado)
                 ------------------------- */}
-          {firstListName && (
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'center',
-                padding: theme.spacing.sm,
-                paddingTop: theme.spacing.xs,
-                paddingBottom: theme.spacing.xs,
-                boxSizing: 'border-box',
-              }}
-            >
-              <div
-                style={{
-                  display: 'inline-block',
-                  padding: `6px ${theme.spacing.md}`,
-                  borderRadius: 8,
-                  background: theme.card,
-                  border: `1px solid ${theme.border}`,
-                }}
-              >
-                <h2
-                  style={{
-                    margin: 0,
-                    color: theme.text,
-                    ...theme.typography.h2,
-                    textTransform: 'none',
-                  }}
-                >
-                  {firstListName}
-                </h2>
-              </div>
-            </div>
-          )}
 
           {/* visualizador: wrapper adaptativo por estrutura */}
           <div
             ref={outerSimWrapperRef}
             style={{
               width: '100%',
-              height: '100%',
+              flex: 1,
+              minHeight: 0,
+              minWidth: 0,
               display: 'flex',
               alignItems: 'stretch',
               justifyContent: 'flex-start',
               overflow: 'hidden',
-              minWidth: 0,
             }}
           >
             {/* ADDED data-tour="simulator" on the inner scroll wrapper so Tour highlights the scrolling area */}

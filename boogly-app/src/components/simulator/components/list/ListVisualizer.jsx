@@ -125,16 +125,6 @@ export default function ListVisualizer({ data, step }) {
 
           return (
             <div key={name || 'list'} className="space-y-3">
-              <h3
-                className="text-lg font-semibold"
-                style={{
-                  color: theme?.text,
-                  ...theme?.typography?.h3,
-                }}
-              >
-                {name || 'Lista'}
-              </h3>
-
               {safeList.length === 0 ? (
                 <div
                   className="text-sm"
@@ -158,13 +148,13 @@ export default function ListVisualizer({ data, step }) {
                   }}
                 >
                   <div
-                    className="flex items-center min-w-max py-3"
+                    className="flex items-center min-w-max py-1"
                     style={{
                       gap,
                       alignItems: 'flex-start',
-                      paddingLeft: theme?.spacing?.sm,
-                      paddingRight: theme?.spacing?.sm,
-                      justifyContent: 'flex-start', // força início visível
+                      paddingLeft: 0,
+                      paddingRight: 0,
+                      justifyContent: 'flex-start',
                     }}
                   >
                     <AnimatePresence initial={false}>

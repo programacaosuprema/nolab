@@ -182,15 +182,6 @@ export default function StackVisualizer({ data, step = {}, showTitle = true }) {
 
           return (
             <div key={name || 'stack'} className="flex flex-col h-full">
-              {showTitle && (
-                <h3
-                  className="text-lg font-semibold mb-2"
-                  style={{ color: theme?.text, ...theme?.typography?.h3 }}
-                >
-                  {name || 'Pilha'}
-                </h3>
-              )}
-
               <div
                 ref={(el) => (containerRefs.current[name] = el)}
                 className="overflow-auto h-full py-2"
@@ -203,7 +194,7 @@ export default function StackVisualizer({ data, step = {}, showTitle = true }) {
                   boxSizing: 'border-box',
                 }}
               >
-                <div className="flex flex-col gap-3">
+                <div className="flex flex-col gap-3 my-auto w-full">
                   <AnimatePresence initial={false}>
                     {toRender.map((item, renderIdx) => {
                       // calcula o índice ORIGINAL com base em renderIdx e topAt
@@ -227,7 +218,7 @@ export default function StackVisualizer({ data, step = {}, showTitle = true }) {
                           }}
                           exit={{ opacity: 0, y: 8, scale: 0.95 }}
                           transition={{ duration: 0.18 }}
-                          className="flex items-center gap-3"
+                          className="flex items-center justify-center gap-3"
                         >
                           <div
                             className="text-xs w-16 text-right"

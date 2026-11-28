@@ -19,6 +19,7 @@ import { saveWorkspace, loadWorkspace } from '../../utils/workspaceStorage';
 
 import { playSound } from '../../utils/soundManager';
 import { CategoryButton } from '../ui/CategoryButton';
+import * as PtBr from 'blockly/msg/pt-br';
 
 export default function MainBlocklyEditorPanel({
   toolbox,
@@ -95,6 +96,9 @@ export default function MainBlocklyEditorPanel({
   useEffect(() => {
     try {
       if (!blocklyDiv.current) return;
+
+      // Configura o idioma
+      Blockly.setLocale(PtBr.default ?? PtBr);
 
       workspaceRef.current = Blockly.inject(blocklyDiv.current, {
         toolbox: toolbox?.list || toolbox?.queue || toolbox?.stack || toolbox,

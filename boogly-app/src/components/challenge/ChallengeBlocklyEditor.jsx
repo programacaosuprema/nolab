@@ -25,6 +25,8 @@ import { playSound } from '../../utils/soundManager';
 
 import { CategoryButton } from '../ui/CategoryButton';
 
+import * as PtBr from 'blockly/msg/pt-br';
+
 function detectStructureFromToolbox(toolbox) {
   if (!toolbox) return 'list';
   if (toolbox.list) return 'list';
@@ -210,6 +212,9 @@ export default function ChallengeBlocklyEditor({
     // init workspace once
     try {
       if (!blocklyDiv.current) return;
+
+      // Configura o idioma
+      Blockly.setLocale(PtBr.default ?? PtBr);
 
       workspaceRef.current = Blockly.inject(blocklyDiv.current, {
         toolbox: toolbox?.list || toolbox?.queue || toolbox?.stack || toolbox,

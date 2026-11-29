@@ -11,7 +11,7 @@ import { getUserChallenges } from '../../services/userService';
 import { mergeChallengesWithUser } from '../../services/mergeService';
 import { normalizeError } from '../../error/utils/normalizeError';
 import BackButton from '../ui/BackButton';
-import { playSound } from "../../utils/soundManager";
+import { playSound } from '../../utils/soundManager';
 
 function formatDate(date) {
   if (!date) return '-';
@@ -204,16 +204,16 @@ export default function ChallengePage() {
 
   return (
     <div
-      className="h-full flex flex-col"
+      className="h-full min-h-0 flex flex-col overflow-hidden"
       style={{
         background: theme.background,
         color: theme.text,
         padding: theme.spacing.lg,
       }}
     >
-      {/*  HEADER */}
-      <div style={{ marginBottom: theme.spacing.lg }}>
-        {/*  LINHA: VOLTAR + TÍTULO */}
+      {/* HEADER */}
+      <div className="shrink-0" style={{ marginBottom: theme.spacing.lg }}>
+        {/* LINHA: VOLTAR + TÍTULO */}
         <div
           style={{
             display: 'flex',
@@ -222,7 +222,7 @@ export default function ChallengePage() {
             marginBottom: theme.spacing.sm,
           }}
         >
-          <BackButton />  
+          <BackButton />
         </div>
 
         <h2
@@ -234,7 +234,7 @@ export default function ChallengePage() {
           Desafios
         </h2>
 
-        {/*  SUBTÍTULO */}
+        {/* SUBTÍTULO */}
         <p
           style={{
             ...theme.typography.body,
@@ -245,19 +245,20 @@ export default function ChallengePage() {
         </p>
       </div>
 
-      {/*  TABELA */}
+      {/* TABELA */}
       <div
+        className="flex-1 min-h-0 min-w-0 overflow-auto"
         style={{
           background: theme.panel,
           borderRadius: '12px',
-          overflow: 'hidden',
           border: `1px solid ${theme.border}`,
         }}
       >
-        {/* HEADER */}
+        {/* HEADER FIXO DA TABELA */}
         <div
-          className="grid grid-cols-8"
+          className="grid grid-cols-8 sticky top-0 z-10"
           style={{
+            background: theme.panel,
             padding: theme.spacing.md,
             ...theme.typography.small,
             color: theme.muted,
@@ -281,9 +282,10 @@ export default function ChallengePage() {
             onClick={() => {
               navigate(
                 `${mainRoute}/challenges/${c.publicId || c._id}?structure=${structure}`
-              ); playSound("click");
-            }
-            }
+              );
+
+              playSound('click');
+            }}
             className="grid grid-cols-8 cursor-pointer"
             style={{
               padding: theme.spacing.md,
@@ -303,7 +305,7 @@ export default function ChallengePage() {
 
             <span>{getStatusUI(c.userStatus) || 'pending'}</span>
 
-            {/*  NOME DESTACADO */}
+            {/* NOME DESTACADO */}
             <span
               style={{
                 ...theme.typography.h3,
@@ -320,9 +322,13 @@ export default function ChallengePage() {
 
             <span style={{ color: theme.muted }}>{c.userAttempts ?? '-'}</span>
 
-            <span style={{ color: theme.muted }}>{formatDate(c.userStartedAt) ?? '-'}</span>
+            <span style={{ color: theme.muted }}>
+              {formatDate(c.userStartedAt) ?? '-'}
+            </span>
 
-            <span style={{ color: theme.muted }}>{formatDate(c.userCompletedAt) ?? '-'}</span>
+            <span style={{ color: theme.muted }}>
+              {formatDate(c.userCompletedAt) ?? '-'}
+            </span>
           </div>
         ))}
       </div>

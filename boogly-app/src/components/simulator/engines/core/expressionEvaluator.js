@@ -11,7 +11,7 @@ export class ExpressionEvaluator {
     return value;
   }
 
-  resolveArg(arg, simulator) {
+  resolveArg(arg, simulator = this.simulator) {
     if (arg == null) return null;
 
     let value = arg.toString().trim();
@@ -197,6 +197,7 @@ export class ExpressionEvaluator {
     // Resolve as operações conforme a estrutura
     switch (structure) {
       case 'list':
+        // Verifica se a lista está vazia
         parsed = parsed.replace(
           /ta_vazia\(\s*["']([^"']+)["']\s*\)/g,
           (_, listName) => {
@@ -210,10 +211,40 @@ export class ExpressionEvaluator {
           }
         );
 
+        // Obtém o tamanho da lista
         parsed = parsed.replace(
           /tamanho_lista\(\s*["']([^"']+)["']\s*\)/g,
           (_, listName) => String(this.simulator.tamanho_lista(listName))
         );
+
+        // Obtém o elemento de uma posição da lista
+        parsed = parsed.replace(
+          /pegar\(\s*([^,]+)\s*,\s*["']([^"']+)["']\s*\)/g,
+          (_, indexExpression, listName) => {
+            const list = this.simulator.lists?.[listName];
+
+            if (!list) {
+              throw new Error(`Lista "${listName}" não encontrada`);
+            }
+
+            const index = Number(
+              this.resolveArg(indexExpression.trim(), this.simulator)
+            );
+
+            if (
+              !Number.isInteger(index) ||
+              index < 0 ||
+              index >= list.data.length
+            ) {
+              throw new Error(
+                `Posição ${index} inválida na lista "${listName}"`
+              );
+            }
+
+            return JSON.stringify(list.data[index]);
+          }
+        );
+
         break;
 
       case 'stack':

@@ -1,31 +1,52 @@
-export async function submitChallenge({ domainUrl, id, commands }) {
-  const res = await fetch(`${domainUrl}/challenge-play/${id}/submit`, {
-    method: 'POST',
-    credentials: 'include',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({ commands }),
-  });
+export async function submitChallenge({
+  domainUrl,
+  id,
+  commands,
+  usedBlocks = [],
+}) {
+  const url = `${domainUrl}/challenge-play/${id}/submit`;
 
-  if (!res.ok) {
-    const errBody = await res.json().catch(() => null);
-    throw new Error(errBody?.message || 'Erro ao submeter');
-  }
+  console.log('URL da submissão:', url);
 
-  const data = await res.json();
-  return data;
-}
+  console.log('Comandos enviados:', JSON.stringify(commands, null, 2));
 
+  console.log('Blocos utilizados:', usedBlocks);
 
-export async function abandonChallenge({ domainUrl, id }) {
-  const response = await fetch(
-    `${domainUrl}/challenge-play/${id}/abandon`,
-    {
+  try {
+    const response = await fetch(url, {
       method: 'POST',
       credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        commands,
+        usedBlocks,
+      }),
+    });
+
+    console.log('Status HTTP:', response.status);
+
+    const data = await response.json();
+
+    console.log('Resposta do backend:', data);
+
+    if (!response.ok) {
+      throw new Error(data.message || data.error || 'Erro ao submeter solução');
     }
-  );
+
+    return data;
+  } catch (error) {
+    console.error('Erro na submissão:', error);
+    throw error;
+  }
+}
+
+export async function abandonChallenge({ domainUrl, id }) {
+  const response = await fetch(`${domainUrl}/challenge-play/${id}/abandon`, {
+    method: 'POST',
+    credentials: 'include',
+  });
 
   const data = await response.json();
 
@@ -36,9 +57,7 @@ export async function abandonChallenge({ domainUrl, id }) {
     });
 
     throw new Error(
-      data.error ||
-      data.message ||
-      'Erro ao registrar desistência.'
+      data.error || data.message || 'Erro ao registrar desistência.'
     );
   }
 
@@ -46,25 +65,21 @@ export async function abandonChallenge({ domainUrl, id }) {
 }
 
 export async function expireChallenge({ domainUrl, id }) {
-  const response = await fetch(
-    `${domainUrl}/challenge-play/${id}/expire`,
-    {
-      method: "POST",
-      credentials: "include",
-    }
-  );
+  const response = await fetch(`${domainUrl}/challenge-play/${id}/expire`, {
+    method: 'POST',
+    credentials: 'include',
+  });
 
   const data = await response.json();
 
   if (!response.ok) {
     throw new Error(
-      data.message || data.error || "Erro ao registrar tempo esgotado."
+      data.message || data.error || 'Erro ao registrar tempo esgotado.'
     );
   }
 
   return data;
 }
-
 
 export async function getChallenge({ domainUrl, id }) {
   const res = await fetch(`${domainUrl}/challenges/${id}`, {

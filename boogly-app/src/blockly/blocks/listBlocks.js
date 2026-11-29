@@ -435,7 +435,7 @@ Blockly.Blocks["list_for_each"] = {
 Blockly.Blocks["list_get"] = {
   init: function () {
     this.appendValueInput("INDEX")
-      .setCheck("Value")
+      .setCheck(["Value", "Variable"])
       .appendField("pegar posição");
 
     this.appendDummyInput()

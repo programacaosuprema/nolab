@@ -1,4 +1,4 @@
-import { useEffect, useState, useContext, useRef } from 'react';
+import { useEffect, useState, useContext, useRef, useCallback } from 'react';
 import { useParams, useNavigate, useBlocker } from 'react-router-dom';
 import { AppContext } from '../../app_configuration/AppContext';
 import { useTheme } from '../../theme/useTheme';
@@ -19,7 +19,7 @@ import {
 import { LogOut } from 'lucide-react';
 import ChallengeExitModal from '../modals/ChallengeExitModal';
 import { LoadingPage } from '../pages/LoadingPage';
-import { playSound } from "../../utils/soundManager";
+import { playSound } from '../../utils/soundManager';
 
 export default function ChallengePlay() {
   const isDevTest = false; //para testar algumas coisas. É verdadeiro enquanto for teste
@@ -38,12 +38,13 @@ export default function ChallengePlay() {
   const countdownKey = `challenge_${id}_end`;
   const totalTime = Number(challenge?.timeLimit) || defaultTimeSec;
   const startedRef = useRef(false);
-  const [attempts, setAttempts] = useState(0);
+  //const [attempts, setAttempts] = useState(0);
   const [exitModalOpen, setExitModalOpen] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const allowExitRef = useRef(false);
   const attemptRecordedRef = useRef(false);
   const successTimeoutRef = useRef(null);
+  const handleBlockCount = useCallback(() => {}, []);
 
   // Intercepta navegações internas do React Router
   //Bloquear botão voltar do navegador
@@ -67,7 +68,7 @@ export default function ChallengePlay() {
         domainUrl,
         id,
       });
-      playSound("expired");
+      playSound('expired');
 
       attemptRecordedRef.current = true;
 
@@ -181,30 +182,33 @@ export default function ChallengePlay() {
     }
   }, [domainUrl, id, showError]);
 
-  useEffect(() => {
-    return () => {
-      // cleanup quando sair da página
-      sessionStorage.removeItem(countdownKey);
-    };
-  }, [countdownKey, id]);
-
-  async function handleRun(commands) {
-    if (running || attemptRecordedRef.current) return;
+  async function handleRun(payload) {
+    if (
+      running ||
+      attemptRecordedRef.current ||
+      expireSentRef.current ||
+      leaving
+    )
+      return;
 
     try {
+      if (
+        !Array.isArray(payload?.commands) ||
+        !Array.isArray(payload?.usedBlocks)
+      ) {
+        throw new Error('Formato de submissão inválido.');
+      }
+
       setRunning(true);
 
       const data = await submitChallenge({
         domainUrl,
         id,
-        commands,
+        commands: payload.commands,
+        usedBlocks: payload.usedBlocks,
       });
 
-      // Reproduz o efeito correspondente
-      playSound(data.success ? "success" : "error");
-
-      const newAttempts = attempts + 1;
-      setAttempts(newAttempts);
+      // Mantenha o restante da sua lógica
 
       const timeSpent = Math.max(0, totalTime - secondsLeft);
 
@@ -217,7 +221,7 @@ export default function ChallengePlay() {
         expected: data.expected ?? null,
         steps: data.steps ?? [],
         timeSpent,
-        attempts: data.userAttempt?.attempts ?? newAttempts,
+        attempts: data.userAttempt?.attempts ?? userAttempt?.attempts ?? 0,
       });
 
       // Se concluiu o desafio corretamente
@@ -239,7 +243,7 @@ export default function ChallengePlay() {
         // Navega diretamente para a lista
 
         successTimeoutRef.current = setTimeout(() => {
-          navigate("/desafios", { replace: true });
+          navigate('/desafios', { replace: true });
         }, 3000);
 
         return;
@@ -289,14 +293,16 @@ export default function ChallengePlay() {
     navigate(-2, { replace: true });
   }
 
-  // quando o componente desmonta / resultado aparece — garantir reset do timer
   useEffect(() => {
     return () => {
+      if (successTimeoutRef.current) {
+        clearTimeout(successTimeoutRef.current);
+      }
+
       reset();
       sessionStorage.removeItem(countdownKey);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [countdownKey]);
+  }, [countdownKey, reset]);
 
   if (loading) return <LoadingPage />;
   if (!challenge)
@@ -324,15 +330,15 @@ export default function ChallengePlay() {
 
   async function handleConfirmExit() {
     if (leaving) return;
-    
-     if (attemptRecordedRef.current) {
+
+    if (attemptRecordedRef.current) {
       allowExitRef.current = true;
       setExitModalOpen(false);
 
-      if (blocker.state === "blocked") {
+      if (blocker.state === 'blocked') {
         blocker.proceed();
       } else {
-        navigate("/desafios", { replace: true });
+        navigate('/desafios', { replace: true });
       }
 
       return;
@@ -511,8 +517,8 @@ export default function ChallengePlay() {
 
             <button
               type="button"
-              onClick={ () => {
-                playSound("click");
+              onClick={() => {
+                playSound('click');
                 handleRequestExit();
               }}
               className="flex items-center gap-2 rounded-lg px-4 py-2 transition-opacity hover:opacity-80"
@@ -535,7 +541,7 @@ export default function ChallengePlay() {
             <ChallengeBlocklyEditor
               toolbox={chosenToolbox}
               structure={challenge.structure}
-              setBlockCount={() => {}}
+              setBlockCount={handleBlockCount}
               onRun={handleRun}
             />
           </div>

@@ -46,117 +46,209 @@ function getToolboxForCategory(toolbox, category) {
   );
 }
 
-/** Resolves a numeric value from a child block (tries common field names) */
 function resolveValueFromBlock(block) {
   if (!block) return null;
-  // common numeric field names used in your blocks
+
+  switch (block.type) {
+    case 'base_variable': {
+      const name = block.getFieldValue('VAR');
+
+      return {
+        type: 'variable',
+        name,
+      };
+    }
+
+    case 'base_compare': {
+      return {
+        type: 'base_compare',
+        operator: block.getFieldValue('OP'),
+        left: resolveValueFromBlock(block.getInputTargetBlock('A')),
+        right: resolveValueFromBlock(block.getInputTargetBlock('B')),
+      };
+    }
+
+    default:
+      break;
+  }
+
+  // Valores constantes
   const candidates = ['VALUE', 'NUM', 'NUMBER', 'VALUE_NUM', 'VAL'];
-  for (const f of candidates) {
-    try {
-      const v = block.getFieldValue?.(f);
-      if (v !== undefined && v !== null) {
-        const n = Number(v);
-        return Number.isNaN(n) ? v : n;
-      }
-    } catch (e) {
-      throw new Error(`Erro lendo field ${f}: ${e?.message || e}`);
+
+  for (const field of candidates) {
+    const value = block.getFieldValue?.(field);
+
+    if (value !== undefined && value !== null) {
+      const number = Number(value);
+
+      return Number.isNaN(number) ? value : number;
     }
   }
 
-  try {
-    const fields =
-      block.inputList?.flatMap((i) =>
-        (i.fieldRow || []).map(
-          (f) => f && f.name && block.getFieldValue?.(f.name)
-        )
-      ) || [];
+  // Fallback para constantes numéricas
+  const generated = javascriptGenerator.blockToCode(block);
 
-    for (const val of fields) {
-      if (val !== undefined) {
-        const n = Number(val);
-        if (!Number.isNaN(n)) return n;
-      }
+  const code = Array.isArray(generated) ? generated[0] : generated;
+
+  if (typeof code === 'string') {
+    const text = code.trim();
+
+    if (/^-?\d+(\.\d+)?$/.test(text)) {
+      return Number(text);
     }
-  } catch (e) {
-    throw new Error(`Erro ao ler fields do block: ${e?.message || e}`);
-  }
-
-  // fallback: try to generate JS and parse number
-  try {
-    const js = javascriptGenerator.blockToCode(block);
-    const matched = js && js.match(/-?\d+/);
-    if (matched) return Number(matched[0]);
-  } catch (e) {
-    throw new Error(`Erro ao gerar código JS do bloco: ${e?.message || e}`);
   }
 
   return null;
 }
 
-/** Extrai a sequência de comandos respeitando ligações VALUE / inputs */
 function extractCommandsFromWorkspace(ws) {
-  const commands = [];
+  const usedBlocks = ws.getAllBlocks(false).map((block) => ({
+    type: block.type,
+  }));
 
-  function walk(block) {
-    if (!block) return;
+  function extractChain(firstBlock) {
+    const commands = [];
+
+    let block = firstBlock;
+
+    while (block) {
+      const command = extractBlock(block);
+
+      if (command) {
+        commands.push(command);
+      }
+
+      block = block.getNextBlock?.();
+    }
+
+    return commands;
+  }
+
+  function extractBlock(block) {
+    if (!block) return null;
 
     const type = block.type;
 
-    let value = null;
+    switch (type) {
+      // ATRIBUIÇÃO
+      case 'base_input': {
+        const variableBlock = block.getInputTargetBlock('VARIABLE');
 
-    try {
-      value =
-        block.getFieldValue?.('VALUE') ?? block.getFieldValue?.('NUM') ?? null;
+        const variable = variableBlock?.getFieldValue('VAR');
 
-      if (value !== null) {
-        const n = Number(value);
-        if (!Number.isNaN(n)) value = n;
+        if (!variable) {
+          throw new Error('Variável de atribuição não informada.');
+        }
+
+        return {
+          type,
+          variable,
+          value: resolveValueFromBlock(block.getInputTargetBlock('VALUE')),
+        };
       }
-    } catch (e) {
-      throw new Error(`Erro ao ler comandos: ${e?.message || e}`);
-    }
 
-    // tenta pegar valor de input conectado
-    if (value === null) {
-      const inputs = block.inputList || [];
+      // LAÇOS
+      case 'list_for_each':
+      case 'queue_for_each':
+      case 'stack_for_each': {
+        const variableBlock = block.getInputTargetBlock('VARIABLE');
 
-      for (const input of inputs) {
-        const target = input.connection?.targetBlock();
+        const variable = variableBlock?.getFieldValue('VAR');
 
-        if (target) {
-          const resolved = resolveValueFromBlock(target);
-          if (resolved !== null) {
-            value = resolved;
-            break;
+        if (!variable) {
+          throw new Error('Variável de iteração não informada.');
+        }
+
+        return {
+          type,
+          variable,
+          structureName:
+            block.getFieldValue('LIST') ??
+            block.getFieldValue('QUEUE') ??
+            block.getFieldValue('STACK'),
+
+          body: extractChain(block.getInputTargetBlock('DO')),
+        };
+      }
+
+      // CONDICIONAIS
+      case 'base_if':
+      case 'base_if_else': {
+        const condition = resolveValueFromBlock(
+          block.getInputTargetBlock('CONDITION')
+        );
+
+        if (!condition) {
+          throw new Error('Condição não informada.');
+        }
+
+        return {
+          type,
+          condition,
+
+          then: extractChain(block.getInputTargetBlock('DO')),
+
+          else: extractChain(block.getInputTargetBlock('ELSE')),
+        };
+      }
+
+      // BLOCOS DE EXECUÇÃO
+      case 'list_run_program':
+      case 'queue_run_program':
+      case 'stack_run_program': {
+        const body = [];
+
+        for (const input of block.inputList || []) {
+          const child = input.connection?.targetBlock();
+
+          if (child && !child.outputConnection) {
+            body.push(...extractChain(child));
           }
         }
+
+        return {
+          type,
+          body,
+        };
+      }
+
+      // DEMAIS COMANDOS
+      default: {
+        let value =
+          block.getFieldValue?.('VALUE') ??
+          block.getFieldValue?.('NUM') ??
+          null;
+
+        if (value !== null) {
+          const number = Number(value);
+
+          if (!Number.isNaN(number)) {
+            value = number;
+          }
+        }
+
+        if (value === null) {
+          value = resolveValueFromBlock(block.getInputTargetBlock('VALUE'));
+        }
+
+        return {
+          type,
+          value,
+        };
       }
     }
-
-    // 🚀 salva comando
-    commands.push({ type, value });
-
-    //  1. percorre inputs (filhos internos)
-    const inputs = block.inputList || [];
-
-    for (const input of inputs) {
-      const child = input.connection?.targetBlock();
-
-      if (child) {
-        walk(child);
-      }
-    }
-
-    //  2. percorre próximo bloco da cadeia
-    const next = block.getNextBlock?.();
-    if (next) walk(next);
   }
 
-  const topBlocks = ws.getTopBlocks(true);
+  const commands = [];
 
-  topBlocks.forEach((block) => walk(block));
+  for (const block of ws.getTopBlocks(true)) {
+    commands.push(...extractChain(block));
+  }
 
-  return commands;
+  return {
+    commands,
+    usedBlocks,
+  };
 }
 
 export default function ChallengeBlocklyEditor({
@@ -241,33 +333,42 @@ export default function ChallengeBlocklyEditor({
         },
       });
 
-      // change listener (no autosave)
-      workspaceRef.current.addChangeListener(() => {
+      workspaceRef.current.addChangeListener((event) => {
         try {
           const ws = workspaceRef.current;
+
           if (!ws) return;
 
-          // JS
-          let dslCode = '';
-          javascriptGenerator.init(ws);
+          if (
+            event.isUiEvent ||
+            event.type === 'theme_change' ||
+            event.type === 'viewport_change'
+          ) {
+            return;
+          }
+
+          // Geração do DSL
           try {
-            dslCode = javascriptGenerator.workspaceToCode(ws) || '';
-            console.log(dslCode);
+            const dslCode = javascriptGenerator.workspaceToCode(ws) || '';
+
             setLocalDSLCode(dslCode);
           } catch (err) {
             showError(normalizeError(err));
           }
 
+          // Geração do código C
           try {
             const codeC = generateC(ws, propStructure) || '';
+
             setLocalCCode(codeC);
           } catch (err) {
             showError(normalizeError(err));
           }
 
-          // block count
+          // Contagem dos blocos
           const count = ws.getAllBlocks(false).length;
-          setBlockCount && setBlockCount(count);
+
+          setBlockCount?.(count);
           setBlockCountLocal(count);
         } catch (err) {
           showError(normalizeError('Erro no change listener: ' + err));
@@ -368,15 +469,16 @@ export default function ChallengeBlocklyEditor({
   }, [detectedStructure, showError]);
 
   async function handleRun() {
+    if (isRunning || !workspaceRef.current) return;
+
     try {
-      if (!workspaceRef.current) return;
       setIsRunning(true);
-      const ws = workspaceRef.current;
 
-      // extrai comandos
-      const commands = extractCommandsFromWorkspace(ws);
+      const payload = extractCommandsFromWorkspace(workspaceRef.current);
 
-      await onRun?.(commands);
+      console.log('Programa extraído:', JSON.stringify(payload, null, 2));
+
+      await onRun?.(payload);
     } catch (err) {
       showError(normalizeError(err));
     } finally {
@@ -507,6 +609,7 @@ export default function ChallengeBlocklyEditor({
               style={{ gap: theme.spacing.sm }}
             >
               <button
+                disabled={isRunning}
                 onClick={() => {
                   setToolboxVisible(!toolboxVisible);
                   playSound('click');
@@ -524,6 +627,7 @@ export default function ChallengeBlocklyEditor({
               </button>
 
               <button
+                type="button"
                 onClick={() => {
                   handleRun();
                   playSound('click');

@@ -133,7 +133,7 @@ Blockly.Blocks['base_compare'] = {
 
     this.appendValueInput('B')
       // Aceita qualquer bloco que retorne "Value"
-      .setCheck('Value');
+      .setCheck(['Value', 'Variable']);
 
     this.setInputsInline(true);
 

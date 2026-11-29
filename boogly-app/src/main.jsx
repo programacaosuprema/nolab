@@ -18,8 +18,6 @@ import * as PtBr from 'blockly/msg/pt-br';
 
 Blockly.setLocale(PtBr.default ?? PtBr);
 
-console.log('Idioma Blockly:', Blockly.Msg.DUPLICATE_BLOCK);
-
 createRoot(document.getElementById('root')).render(
   <ThemeProvider>
     <ErrorProvider>

@@ -6,11 +6,11 @@ export async function submitChallenge({
 }) {
   const url = `${domainUrl}/challenge-play/${id}/submit`;
 
-  console.log('URL da submissão:', url);
+  /*console.log('URL da submissão:', url);
 
   console.log('Comandos enviados:', JSON.stringify(commands, null, 2));
 
-  console.log('Blocos utilizados:', usedBlocks);
+  console.log('Blocos utilizados:', usedBlocks);**/
 
   try {
     const response = await fetch(url, {
@@ -25,11 +25,11 @@ export async function submitChallenge({
       }),
     });
 
-    console.log('Status HTTP:', response.status);
+    //console.log('Status HTTP:', response.status);
 
     const data = await response.json();
 
-    console.log('Resposta do backend:', data);
+    //console.log('Resposta do backend:', data);
 
     if (!response.ok) {
       throw new Error(data.message || data.error || 'Erro ao submeter solução');

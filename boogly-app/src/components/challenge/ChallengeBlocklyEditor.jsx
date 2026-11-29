@@ -476,7 +476,7 @@ export default function ChallengeBlocklyEditor({
 
       const payload = extractCommandsFromWorkspace(workspaceRef.current);
 
-      console.log('Programa extraído:', JSON.stringify(payload, null, 2));
+      //console.log('Programa extraído:', JSON.stringify(payload, null, 2));
 
       await onRun?.(payload);
     } catch (err) {

@@ -26,6 +26,7 @@ export function optionalAuth(req, res, next) {
 
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
     req.userId = decoded.id;
+    req.authMethod = decoded.authMethod || "regular";
   } catch (err) {
     req.userId = null;
   }
@@ -69,6 +70,7 @@ export function requireAuth(req, res, next) {
     }
 
     req.userId = decoded.id;
+    req.authMethod = decoded.authMethod || "regular";
 
     //console.log("[AUTH] Autenticação validada");
 

@@ -1,12 +1,54 @@
 import jwt from "jsonwebtoken";
 import { User } from "../models/user.model.js";
+import { authenticateAdmin } from "../services/adminAuth.service.js";
 
-function setCookie(res, token) {
+export const loginAdmin = async (req, res) => {
+  try {
+    const { email, password } = req.body;
+
+    if (
+      typeof email !== "string" ||
+      typeof password !== "string" ||
+      !email.trim() ||
+      !password
+    ) {
+      return res.status(400).json({
+        error: "Informe o e-mail e a senha.",
+      });
+    }
+
+    const result = await authenticateAdmin({
+      email,
+      password,
+    });
+
+    if (!result) {
+      return res.status(401).json({
+        error: "Credenciais inválidas.",
+      });
+    }
+
+    setCookie(res, result.token);
+
+    return res.json({
+      message: "Administrador autenticado.",
+      user: result.user,
+    });
+  } catch (err) {
+    console.error("[ADMIN AUTH]", err);
+
+    return res.status(500).json({
+      error: "Erro interno de autenticação.",
+    });
+  }
+};
+
+function setCookie(res, token, duration = 2 * 3600 * 1000) {
   res.cookie("access_token", token, {
     httpOnly: true,
-    secure: true, // 🔥 DEV
-    sameSite: "none", // ou "none" se usar HTTPS
-    maxAge: 7 * 24 * 3600 * 1000,
+    secure: true,
+    sameSite: "none",
+    maxAge: duration,
     path: "/",
   });
 }
@@ -18,10 +60,7 @@ const isValidInstitutionalEmail = (email) => {
 
   const domain = email.toLowerCase().split("@")[1];
 
-  return [
-    "acad.ifma.edu.br",
-    "ifma.edu.br",
-  ].includes(domain);
+  return ["acad.ifma.edu.br", "ifma.edu.br"].includes(domain);
 };
 
 export const authenticate = async (req, res) => {
@@ -44,12 +83,26 @@ export const authenticate = async (req, res) => {
       });
     }
 
-    const user = isEmail
+    // Evita interpretar o nickname como expressão regular
+    const safeLogin = login.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+    let user = isEmail
       ? await User.findOne({ email: login })
       : await User.findOne({
-          nickname: { $regex: `^${login}$`, $options: "i" },
+          nickname: {
+            $regex: `^${safeLogin}$`,
+            $options: "i",
+          },
         });
 
+    // Bloqueia login simplificado do administrador
+    if (user?.role === "ADMIN") {
+      return res.status(403).json({
+        error: "Utilize o login administrativo.",
+      });
+    }
+
+    // Cadastro automático dos alunos
     if (!user) {
       if (!isEmail) {
         return res.status(404).json({
@@ -57,34 +110,23 @@ export const authenticate = async (req, res) => {
         });
       }
 
-      // Mantém o cadastro automático por e-mail
-      const newUser = await User.create({
+      user = await User.create({
         email: login,
         nickname: generateNick(),
-      });
-
-      const token = jwt.sign(
-        { id: newUser._id },
-        process.env.JWT_SECRET,
-        { expiresIn: "2h" }
-      );
-
-      setCookie(res, token);
-
-      return res.json({
-        user: {
-          id: newUser._id,
-          nickname: newUser.nickname,
-          email: newUser.email,
-          guest: false,
-        },
+        role: "REGULAR_USER",
       });
     }
 
     const token = jwt.sign(
-      { id: user._id },
+      {
+        id: user._id.toString(),
+        role: "REGULAR_USER",
+        authMethod: "regular",
+      },
       process.env.JWT_SECRET,
-      { expiresIn: "2h" }
+      {
+        expiresIn: "2h",
+      },
     );
 
     setCookie(res, token);
@@ -94,22 +136,27 @@ export const authenticate = async (req, res) => {
         id: user._id,
         nickname: user.nickname,
         email: user.email,
-        guest: false,
+        guest: user.guest,
+        role: "REGULAR_USER",
       },
     });
   } catch (err) {
+    console.error("[AUTH]", err);
+
     return res.status(500).json({
-      error: err.message,
+      error: "Erro interno de autenticação.",
     });
   }
 };
-// 🔥 LISTAR USUÁRIOS (debug)
+
 export const getUsers = async (req, res) => {
-  const users = await User.find();
-  res.json(users);
+  const users = await User.find()
+    .select("nickname email role guest onboardingDone createdAt");
+
+  return res.json(users);
 };
 
-// 🔥 GERADOR DE NICK
+//  GERADOR DE NICK
 function generateNick() {
   const roles = ["Convidado", "Player", "Coder"];
   const themes = ["Stack", "Queue", "List", "Node", "Tree"];
@@ -151,8 +198,12 @@ export const loginGuest = async (req, res) => {
 export const logout = (req, res) => {
   res.clearCookie("access_token", {
     httpOnly: true,
+    secure: true,
+    sameSite: "none",
     path: "/",
   });
 
-  res.json({ message: "Logout OK" });
+  return res.json({
+    message: "Logout OK",
+  });
 };

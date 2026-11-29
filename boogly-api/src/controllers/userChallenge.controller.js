@@ -55,19 +55,18 @@ export async function abandonChallenge(req, res) {
 }
 
 
-// SUBMETER SOLUÇÃO
 export const submitChallenge = async (req, res) => {
   try {
     const result = await submitChallengeService({
       id: req.params.id,
       commandsRaw: req.body?.commands || [],
+      usedBlocks: req.body?.usedBlocks || [],
       userId: getUserId(req),
     });
 
     return res.json(result);
-  } catch (err) {
-    console.error("submitChallenge error:", err);
 
+  } catch (err) {
     return res.status(500).json({
       error: err.message,
     });

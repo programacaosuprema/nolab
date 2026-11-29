@@ -70,7 +70,7 @@ export function requireAuth(req, res, next) {
 
     req.userId = decoded.id;
 
-    console.log("[AUTH] Autenticação validada");
+    //console.log("[AUTH] Autenticação validada");
 
     return next();
   } catch (err) {

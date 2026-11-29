@@ -1,20 +1,37 @@
-
 import { UserChallenge } from "../models/userChallenge.model.js";
 import { Challenge } from "../models/challenge.model.js";
 import mongoose from "mongoose";
-import { ExecutionEngine } from "../utils/executionEngine.js"
-import translate from "../utils/translate.js"
-import  validateExecutionRules  from "../utils/executionRules.js"
+import { ExecutionEngine } from "../utils/executionEngine.js";
+import translate from "../utils/translate.js";
+import validateExecutionRules from "../utils/executionRules.js";
+
+function flattenCommands(commands = []) {
+  const result = [];
+
+  for (const command of commands) {
+    result.push(command);
+
+    if (Array.isArray(command.body)) {
+      result.push(...flattenCommands(command.body));
+    }
+
+    if (Array.isArray(command.then)) {
+      result.push(...flattenCommands(command.then));
+    }
+
+    if (Array.isArray(command.else)) {
+      result.push(...flattenCommands(command.else));
+    }
+  }
+
+  return result;
+}
 
 export const registerAbandonment = async (userId, challengeId) => {
   return registerAttempt(userId, challengeId);
 };
 
-export const recordChallengeResult = async (
-  userId,
-  challengeId,
-  success
-) => {
+export const recordChallengeResult = async (userId, challengeId, success) => {
   const attempt = await registerAttempt(userId, challengeId);
 
   if (success) {
@@ -23,7 +40,6 @@ export const recordChallengeResult = async (
 
   return attempt;
 };
-
 
 // REGISTRAR TENTATIVA
 export const registerAttempt = async (userId, challengeId) => {
@@ -42,7 +58,7 @@ export const registerAttempt = async (userId, challengeId) => {
       upsert: true,
       new: true,
       runValidators: true,
-    }
+    },
   );
 };
 
@@ -52,18 +68,18 @@ export const markAsCompleted = async (userId, challengeId) => {
 
   const progress = await UserChallenge.findOneAndUpdate(
     { userId, challengeId },
-      {
-        $setOnInsert: {
-          attempts: 0,
-          startedAt: now,
-          status: "attempted",
-        },
+    {
+      $setOnInsert: {
+        attempts: 0,
+        startedAt: now,
+        status: "attempted",
       },
+    },
     {
       upsert: true,
       new: true,
       runValidators: true,
-    }
+    },
   );
 
   // Não sobrescreve a primeira conclusão
@@ -89,7 +105,12 @@ export const getUserProgress = async (userId, challengeId) => {
 };
 
 //  SERVICE PRINCIPAL
-export const submitChallengeService = async ({ id, commandsRaw, userId }) => {
+export const submitChallengeService = async ({
+  id,
+  commandsRaw,
+  usedBlocks = [],
+  userId,
+}) => {
   const challenge = await findChallengeByIdOrPublicId(id);
   if (!challenge) {
     throw new Error("Desafio não encontrado");
@@ -98,17 +119,21 @@ export const submitChallengeService = async ({ id, commandsRaw, userId }) => {
   const engine = new ExecutionEngine();
 
   // Todos os blocos enviados pelo Blockly
-  const allCommands = Array.isArray(commandsRaw) ? commandsRaw : [];
+  const program = Array.isArray(commandsRaw) ? commandsRaw : [];
 
-  // Apenas os comandos executáveis
+  const allCommands = flattenCommands(program);
+
   const normalized = engine.normalize(allCommands);
 
-  // Tipos de todos os blocos enviados
-  const allUsedTypes = new Set(allCommands.map((cmd) => cmd.type));
+  const blocksForValidation = usedBlocks.length ? usedBlocks : allCommands;
+
+  const allUsedTypes = new Set(blocksForValidation.map((block) => block.type));
 
   if (Array.isArray(challenge.requiredBlocks)) {
     for (const rule of challenge.requiredBlocks) {
-      const count = allCommands.filter((cmd) => cmd.type === rule.type).length;
+      const count = blocksForValidation.filter(
+        (block) => block.type === rule.type,
+      ).length;
 
       if (count < (rule.min ?? 1)) {
         return {
@@ -180,8 +205,14 @@ export const submitChallengeService = async ({ id, commandsRaw, userId }) => {
 
     engine.reset(startState);
 
-    const steps = engine.run(normalized);
-    const finalState = steps.at(-1)?.state || [];
+    const steps = engine.run(program);
+
+    // DEBUG DO EXECUTION ENGINE
+    /*console.log("Comandos normalizados:", normalized);
+    console.log("Variáveis:", engine.variables);
+    console.log("Estado final:", engine.state);
+    console.log("Steps:", JSON.stringify(steps, null, 2));*/
+    const finalState = [...engine.state];
 
     const passed =
       JSON.stringify(finalState) === JSON.stringify(testCase.expectedOutput);

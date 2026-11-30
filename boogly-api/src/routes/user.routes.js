@@ -8,20 +8,28 @@ const router = express.Router();
 router.get("/me", requireAuth, async (req, res) => {
   try {
     const user = await User.findById(req.userId).select(
-      "nickname email onboardingDone guest createdAt",
+      "nickname email onboardingDone guest createdAt role",
     );
 
     if (!user) {
-      return res.status(404).json({ error: "Usuário não encontrado" });
+      return res.status(404).json({
+        error: "Usuário não encontrado",
+      });
     }
 
-    res.json(user);
+    const role = user.role === "ADMIN" && req.authMethod === "admin_password" ? "ADMIN" : "REGULAR_USER";
+
+    return res.json({
+      ...user.toObject(),
+      role,
+    });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    return res.status(500).json({
+      error: "Erro ao recuperar usuário.",
+    });
   }
 });
 
-//  AGORA FUNCIONA
 router.patch("/me/onboarding", requireAuth, setOnboardingDone);
 
 export default router;

@@ -6,6 +6,37 @@ import { User } from "../src/models/user.model.js";
 
 dns.setServers(["8.8.8.8", "8.8.4.4"]);
 
+const isAdmin = user?.role === 'ADMIN';
+
+async function authenticateAdmin(email, password) {
+  const response = await fetch(
+    `${domainUrl}/auth/admin/login`,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      credentials: 'include',
+      body: JSON.stringify({
+        email,
+        password,
+      }),
+    }
+  );
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(
+      data.error || 'Erro ao autenticar administrador.'
+    );
+  }
+
+  setUser(data.user);
+
+  return data.user;
+}
+
 async function createAdmin() {
   try {
     const email = process.env.ADMIN_EMAIL?.trim().toLowerCase();
@@ -13,7 +44,6 @@ async function createAdmin() {
     const password = process.env.ADMIN_PASSWORD;
 
     const nickname = process.env.ADMIN_NICKNAME || "Administrador";
-
     if (!process.env.MONGO_URI) {
       throw new Error("MONGO_URI não configurada.");
     }

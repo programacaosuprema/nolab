@@ -1,4 +1,3 @@
-
 import {
   createBrowserRouter,
   RouterProvider,
@@ -43,9 +42,19 @@ const ChallengePlay = lazy(() =>
   import('./components/challenge/ChallengePlay')
 );
 
-// Proteção das rotas
+// Páginas administrativas
+const AdminDashboard = lazy(() =>
+  import('./components/admin/AdminDashboard')
+);
+
+// Proteção das rotas convencionais
 function ProtectedRoute({ children }) {
-  const { isAuthenticated, loadingAuth, structure } = useAuth();
+  const {
+    isAuthenticated,
+    loadingAuth,
+    structure,
+  } = useAuth();
+
   const location = useLocation();
 
   if (loadingAuth) {
@@ -63,6 +72,37 @@ function ProtectedRoute({ children }) {
   }
 
   if (!structure) {
+    return <Navigate to="/" replace />;
+  }
+
+  return children;
+}
+
+// Proteção das rotas administrativas
+function AdminRoute({ children }) {
+  const {
+    isAuthenticated,
+    loadingAuth,
+    user,
+  } = useAuth();
+
+  const location = useLocation();
+
+  if (loadingAuth) {
+    return <LoadingPage />;
+  }
+
+  if (!isAuthenticated) {
+    return (
+      <Navigate
+        to="/"
+        state={{ from: location }}
+        replace
+      />
+    );
+  }
+
+  if (user?.role !== 'ADMIN') {
     return <Navigate to="/" replace />;
   }
 
@@ -93,6 +133,8 @@ export default function AppRouter() {
           </LazyPage>
         ),
       },
+
+      // Rotas convencionais
       {
         path: mainRoute,
         element: (
@@ -138,6 +180,20 @@ export default function AppRouter() {
           },
         ],
       },
+
+      // Rotas administrativas
+      {
+        path: '/admin',
+        element: (
+          <AdminRoute>
+            <LazyPage>
+              <AdminDashboard />
+            </LazyPage>
+          </AdminRoute>
+        ),
+      },
+
+      // Rota não encontrada
       {
         path: '*',
         element: <Navigate to="/" replace />,

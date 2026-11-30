@@ -1,34 +1,35 @@
 // src/autenticator/AuthProvider.jsx
-import { useState, useEffect, useContext, useCallback } from "react";
-import { AuthContext } from "./AuthContext";
-import { AppContext } from "../app_configuration/AppContext";
-import { clearGuestWorkspaces } from "../utils/workspaceStorage";
-import { fetchMe } from "../services/userService";
+import { useState, useEffect, useContext, useCallback } from 'react';
+import { AuthContext } from './AuthContext';
+import { AppContext } from '../app_configuration/AppContext';
+import { clearGuestWorkspaces } from '../utils/workspaceStorage';
+import { fetchMe } from '../services/userService';
 import {
   authenticateUser,
   loginGuest,
   logoutUser,
-} from "../services/authService";
+} from '../services/authService';
 
 // hooks / util de erro (assegure que ErrorProvider envolve este provider no index)
-import { useError } from "../error/hooks/useError";
-import { normalizeError } from "../error/utils/normalizeError";
+import { useError } from '../error/hooks/useError';
+import { normalizeError } from '../error/utils/normalizeError';
 
 export function AuthProvider({ children }) {
   const { domainUrl } = useContext(AppContext);
-
+  
   const { showError } = useError(); // disponível porque ErrorProvider envolve a árvore
   const [user, setUser] = useState(null);
+  const isAdmin = user?.role === 'ADMIN';
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [loadingAuth, setLoadingAuth] = useState(true);
 
   // estrutura escolhida persistida
   const [structure, setStructure] = useState(() => {
     try {
-      return localStorage.getItem("structure") || null;
+      return localStorage.getItem('structure') || null;
     } catch (e) {
       // não quebrar caso storage esteja inacessível
-      console.warn("[Auth] localStorage inacessível:", e?.message || e);
+      console.warn('[Auth] localStorage inacessível:', e?.message || e);
       return null;
     }
   });
@@ -36,10 +37,10 @@ export function AuthProvider({ children }) {
   const setStructureSafe = (value) => {
     setStructure(value);
     try {
-      if (value) localStorage.setItem("structure", value);
-      else localStorage.removeItem("structure");
+      if (value) localStorage.setItem('structure', value);
+      else localStorage.removeItem('structure');
     } catch (e) {
-      console.warn("[Auth] erro ao gravar structure:", e?.message || e);
+      console.warn('[Auth] erro ao gravar structure:', e?.message || e);
     }
   };
 
@@ -69,7 +70,7 @@ export function AuthProvider({ children }) {
         return data;
       } catch (err) {
         // mantém um log para devs, mas só mostra ao usuário se silent === false
-        console.warn("[Auth] fetchMe falhou:", err?.message || err);
+        console.warn('[Auth] fetchMe falhou:', err?.message || err);
         setUser(null);
         setIsAuthenticated(false);
 
@@ -78,7 +79,7 @@ export function AuthProvider({ children }) {
             showError(normalizeError(err));
           } catch (e) {
             // se showError não existir por algum motivo, logamos
-            console.error("[Auth] showError falhou:", e);
+            console.error('[Auth] showError falhou:', e);
           }
         }
 
@@ -112,7 +113,7 @@ export function AuthProvider({ children }) {
   // authenticate (email / nickname)
   async function authenticate(identifier) {
     if (!domainUrl) {
-      const e = new Error("domainUrl não configurado");
+      const e = new Error('domainUrl não configurado');
       showError(normalizeError(e));
     }
 
@@ -124,7 +125,9 @@ export function AuthProvider({ children }) {
 
       if (!data) {
         // fetchAndSetUser já chamou showError
-        throw new Error("Falha ao recuperar dados do usuário após autenticação");
+        throw new Error(
+          'Falha ao recuperar dados do usuário após autenticação'
+        );
       }
 
       return true;
@@ -133,15 +136,41 @@ export function AuthProvider({ children }) {
       // exibir erro amigável
       try {
         showError(normalizeError(err));
-      } catch (e) {console.error(e);}
+      } catch (e) {
+        console.error(e);
+      }
       throw err;
     }
+  }
+
+  async function authenticateAdmin(email, password) {
+    const response = await fetch(`${domainUrl}/auth/admin/login`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      credentials: 'include',
+      body: JSON.stringify({
+        email,
+        password,
+      }),
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.error || 'Erro ao autenticar administrador.');
+    }
+
+    setUser(data.user);
+
+    return data.user;
   }
 
   // login como convidado
   async function loginAsGuest() {
     if (!domainUrl) {
-      const e = new Error("domainUrl não configurado");
+      const e = new Error('domainUrl não configurado');
       showError(normalizeError(e));
       throw e;
     }
@@ -157,10 +186,12 @@ export function AuthProvider({ children }) {
 
       return { user: u };
     } catch (err) {
-      console.error("[Auth] loginAsGuest erro:", err?.message || err);
+      console.error('[Auth] loginAsGuest erro:', err?.message || err);
       try {
         showError(normalizeError(err));
-      } catch (e) {console.error(e);}
+      } catch (e) {
+        console.error(e);
+      }
       throw err;
     }
   }
@@ -173,10 +204,12 @@ export function AuthProvider({ children }) {
       setIsAuthenticated(false);
       setStructure(null);
       try {
-        sessionStorage.removeItem("onboarding_done");
-        localStorage.removeItem("onboarding_done");
-        localStorage.removeItem("structure");
-      } catch (e) {console.error(e);}
+        sessionStorage.removeItem('onboarding_done');
+        localStorage.removeItem('onboarding_done');
+        localStorage.removeItem('structure');
+      } catch (e) {
+        console.error(e);
+      }
       return;
     }
 
@@ -185,31 +218,35 @@ export function AuthProvider({ children }) {
         await logoutUser({ domainUrl });
       } catch (e) {
         // se endpoint não existir ou der erro, apenas logamos e seguimos limpeza local
-        console.warn("[Auth] logoutUser falhou:", e?.message || e);
+        console.warn('[Auth] logoutUser falhou:', e?.message || e);
       }
 
       if (user?.guest) {
         try {
           clearGuestWorkspaces();
         } catch (e) {
-          console.warn("[Auth] clearGuestWorkspaces falhou:", e?.message || e);
+          console.warn('[Auth] clearGuestWorkspaces falhou:', e?.message || e);
         }
       }
 
       try {
-        sessionStorage.removeItem("onboarding_done");
-        localStorage.removeItem("onboarding_done");
-        localStorage.removeItem("structure");
-      } catch (e) {console.error(e);}
+        sessionStorage.removeItem('onboarding_done');
+        localStorage.removeItem('onboarding_done');
+        localStorage.removeItem('structure');
+      } catch (e) {
+        console.error(e);
+      }
 
       setUser(null);
       setIsAuthenticated(false);
       setStructure(null);
     } catch (err) {
-      console.error("[Auth] logout erro:", err?.message || err);
+      console.error('[Auth] logout erro:', err?.message || err);
       try {
         showError(normalizeError(err));
-      } catch (e) {console.error(e);}
+      } catch (e) {
+        console.error(e);
+      }
     }
   }
 
@@ -223,6 +260,8 @@ export function AuthProvider({ children }) {
     loadingAuth,
 
     authenticate,
+    authenticateAdmin,
+    isAdmin,
     loginAsGuest,
     logout,
 
@@ -234,8 +273,6 @@ export function AuthProvider({ children }) {
   };
 
   return (
-    <AuthContext.Provider value={contextValue}>
-      {children}
-    </AuthContext.Provider>
+    <AuthContext.Provider value={contextValue}>{children}</AuthContext.Provider>
   );
 }

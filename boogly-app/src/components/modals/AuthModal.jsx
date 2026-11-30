@@ -1,10 +1,9 @@
 import { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../../autenticator/useAuth';
-import { Mail } from 'lucide-react';
+import { Mail, Eye, EyeOff, LockKeyhole } from 'lucide-react';
 import { useTheme } from '../../theme/useTheme';
 
 export default function AuthModal({ isOpen, onClose }) {
-  const { authenticate } = useAuth();
   const { theme } = useTheme();
 
   const [identifier, setIdentifier] = useState('');
@@ -13,6 +12,12 @@ export default function AuthModal({ isOpen, onClose }) {
 
   const inputRef = useRef(null);
   const MAX_LENGTH = 50;
+
+  const [adminMode, setAdminMode] = useState(false);
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+
+  const { authenticate, authenticateAdmin } = useAuth();
 
   useEffect(() => {
     if (isOpen) {
@@ -27,33 +32,40 @@ export default function AuthModal({ isOpen, onClose }) {
   if (!isOpen) return null;
 
   async function handleSubmit() {
-    const login = identifier.trim();
-
-    if (!login) {
-      setError('Digite seu e-mail institucional ou nickname');
+    if (!identifier.trim()) {
+      setError(
+        adminMode
+          ? 'Digite seu e-mail administrativo.'
+          : 'Digite seu e-mail institucional ou nickname.'
+      );
       return;
     }
 
-    if (login.length > MAX_LENGTH) {
-      setError(`O identificador deve ter no máximo ${MAX_LENGTH} caracteres.`);
+    if (adminMode && !password) {
+      setError('Digite sua senha.');
       return;
     }
 
-    if (loading) return;
+    console.log(identifier, ' - ', password);
 
     try {
       setLoading(true);
       setError('');
 
-      await authenticate(login);
+      if (adminMode) {
+        await authenticateAdmin(identifier.trim(), password);
+      } else {
+        await authenticate(identifier.trim());
+      }
+
+      setPassword('');
       onClose();
     } catch (err) {
-      setError(`Erro ao autenticar: ${err.message || err}`);
+      setError(err.message);
     } finally {
       setLoading(false);
     }
   }
-
   // permite enviar com Enter
   function handleKeyDown(e) {
     if (e.key === 'Enter') {
@@ -109,14 +121,13 @@ export default function AuthModal({ isOpen, onClose }) {
         {/* TITLE */}
         <h2
           id="auth-modal-title"
-          className="text-2xl font-bold mb-6 text-center"
+          className="text-2xl font-bold text-center mb-5"
           style={{
-            margin: 0,
             color: theme?.text,
             ...theme?.typography?.h2,
           }}
         >
-          Entrar 🚀
+          {adminMode ? 'Acesso administrativo 🔐' : 'Entrar 🚀'}
         </h2>
 
         {/* INPUT */}
@@ -132,7 +143,11 @@ export default function AuthModal({ isOpen, onClose }) {
           <input
             ref={inputRef}
             type="text"
-            placeholder="E-mail institucional ou nickname"
+            placeholder={
+              adminMode
+                ? 'E-mail administrativo'
+                : 'E-mail institucional ou nickname'
+            }
             maxLength={MAX_LENGTH}
             className="w-full outline-none bg-transparent"
             style={{
@@ -147,8 +162,51 @@ export default function AuthModal({ isOpen, onClose }) {
             aria-label="E-mail institucional ou nickname"
             aria-invalid={!!error}
           />
-
         </div>
+
+        {adminMode && (
+          <div
+            className="rounded-xl p-4 flex gap-3 items-center mb-3"
+            style={{
+              background: inputBg,
+              border: `1px solid ${theme?.border}`,
+            }}
+          >
+            <LockKeyhole
+              className="shrink-0"
+              style={{ color: inputPlaceholder }}
+            />
+
+            <input
+              type={showPassword ? 'text' : 'password'}
+              placeholder="Digite sua senha"
+              className="w-full min-w-0 outline-none bg-transparent"
+              style={{
+                color: inputText,
+                fontSize: theme?.typography?.body?.fontSize || '16px',
+              }}
+              value={password}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                setError('');
+              }}
+              autoComplete="current-password"
+              aria-label="Senha administrativa"
+              aria-invalid={!!error}
+              disabled={loading}
+            />
+
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              className="shrink-0 cursor-pointer hover:opacity-70 transition-opacity"
+              style={{ color: inputPlaceholder }}
+              aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
+            >
+              {showPassword ? <EyeOff /> : <Eye />}
+            </button>
+          </div>
+        )}
 
         {/* ERROR */}
         {error && (
@@ -180,6 +238,23 @@ export default function AuthModal({ isOpen, onClose }) {
         >
           {loading ? 'Entrando...' : 'Entrar'}
         </button>
+
+        <button
+          type="button"
+          disabled={loading}
+          onClick={() => {
+            setAdminMode((prev) => !prev);
+            setIdentifier('');
+            setPassword('');
+            setShowPassword(false);
+            setError('');
+          }}
+          className="mt-4 text-sm text-blue-400 hover:underline"
+        >
+          {adminMode ? 'Voltar ao login convencional' : 'Acesso administrativo'}
+        </button>
+
+        
       </div>
     </div>
   );

@@ -1,8 +1,10 @@
 import "dotenv/config";
 import mongoose from "mongoose";
 import bcrypt from "bcryptjs";
-
+import dns from "node:dns";
 import { User } from "../src/models/user.model.js";
+
+dns.setServers(["8.8.8.8", "8.8.4.4"]);
 
 async function createAdmin() {
   try {
